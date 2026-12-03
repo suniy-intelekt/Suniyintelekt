@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sayt Quruvchi</title>
+<style>
+:root{color-scheme:light dark;--bg:#f6f5f1;--sf:#fff;--tx:#1c1c1a;--mu:#6a6963;--bd:#e0ded6;--ac:#3b5bdb;--act:#fff;--er:#b42318;--ok:#18794e}
+@media (prefers-color-scheme:dark){:root{--bg:#151517;--sf:#202024;--tx:#ececea;--mu:#9a9990;--bd:#34343a;--ac:#7c93f5;--act:#10101a;--er:#ff8a80;--ok:#5fd39a}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+aside{width:320px;flex:none;overflow-y:auto;background:var(--sf);border-right:1px solid var(--bd);padding:14px}
+main{flex:1;min-width:0;display:flex;flex-direction:column;padding:14px;gap:10px}
+h1{font-size:17px;margin:0 0 2px}
+.hint{color:var(--mu);font-size:12px;margin:0 0 12px}
+.p{border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:10px;display:grid;gap:6px}
+.p.dead{opacity:.6}
+.ph{display:flex;align-items:center;gap:6px}
+.ph b{flex:1}
+.badge{font-size:11px;color:var(--er)}
+input,select,textarea,button{font:inherit;color:var(--tx)}
+input,select,textarea{width:100%;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:7px 9px}
+button{background:transparent;border:1px solid var(--bd);border-radius:8px;padding:6px 10px;cursor:pointer}
+button.pri{background:var(--ac);border-color:var(--ac);color:var(--act);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+.sm{padding:2px 7px}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+#frame{flex:1;min-height:200px;width:100%;border:1px solid var(--bd);border-radius:10px;background:#fff}
+#log{font-size:12px;color:var(--mu);max-height:90px;overflow-y:auto;white-space:pre-wrap}
+#log .e{color:var(--er)} #log .o{color:var(--ok)}
+.row{display:flex;gap:8px}
+.sec{border-top:1px solid var(--bd);margin-top:16px;padding-top:14px}
+.site{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.site button.t{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.site.on button.t{border-color:var(--ac)}
+#log a{color:var(--ac)}
+.who{font-size:12px;color:var(--mu);margin:0 0 6px}
+@media (max-width:760px){body{flex-direction:column;overflow-y:auto;height:auto}aside{width:auto;border-right:0;border-bottom:1px solid var(--bd)}#frame{min-height:420px}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Kirish paroli</h1>
+  <input id="pw" type="password" autocomplete="off" placeholder="Parol (o’rnatilgan bo’lsa)" style="margin:6px 0 18px">
+  <h1>AI kalitlari</h1>
+  <p class="hint">Tartib bilan ishlaydi: birinchisining limiti tugasa, keyingisiga o’tadi. Kalitlar faqat shu qurilmadagi brauzeringizda saqlanadi, serverda saqlanmaydi.</p>
+  <div id="prov"></div>
+  <div class="bar">
+    <button id="add" type="button">+ AI qo’shish</button>
+    <button id="reset" type="button">Limitlarni tiklash</button>
+  </div>
+
+  <div class="sec" id="conn">
+    <h1>Ulanishlar</h1>
+    <p class="hint">Tayyor saytni internetga chiqarish uchun. Tokenlar faqat shu brauzerda saqlanadi.</p>
+    <div class="p">
+      <b>GitHub</b>
+      <input id="ghT" type="password" autocomplete="off" placeholder="GitHub token (repo huquqi bilan)">
+    </div>
+    <div class="p">
+      <b>Vercel</b>
+      <input id="vcT" type="password" autocomplete="off" placeholder="Vercel token">
+    </div>
+    <div class="p">
+      <b>Supabase</b>
+      <span id="sbState" class="hint" style="margin:0"></span>
+    </div>
+  </div>
+
+  <div class="sec" id="acct">
+    <h1>Hisob</h1>
+    <div id="authOut">
+      <input id="em" type="email" autocomplete="username" placeholder="Email" style="margin-bottom:6px">
+      <input id="pw2" type="password" autocomplete="current-password" placeholder="Parol (kamida 6 belgi)" style="margin-bottom:6px">
+      <div class="bar">
+        <button id="login" class="pri" type="button">Kirish</button>
+        <button id="signup" type="button">Ro’yxatdan o’tish</button>
+      </div>
+    </div>
+    <div id="authIn" style="display:none">
+      <p class="who" id="who"></p>
+      <button id="logout" type="button">Chiqish</button>
+    </div>
+  </div>
+
+  <div class="sec" id="histBox" style="display:none">
+    <h1>Mening saytlarim</h1>
+    <div id="sites"></div>
+  </div>
+</aside>
+<main>
+  <iframe id="frame" sandbox="allow-scripts allow-forms allow-modals" title="Sayt ko’rinishi"></iframe>
+  <div id="log"></div>
+  <div class="row">
+    <textarea id="prompt" rows="2" placeholder="Masalan: Kiyim-kechak savdosi uchun onlayn do’kon yarat, savat va buyurtma formasi bo’lsin"></textarea>
+  </div>
+  <div class="bar">
+    <button id="go" class="pri" type="button">Yaratish</button>
+    <button id="fresh" type="button">Yangi sayt</button>
+    <button id="dl" type="button" disabled>HTML yuklab olish</button>
+    <button id="pub" type="button" disabled>Joylash (GitHub + Vercel)</button>
+    <select id="ver" style="width:auto;display:none" title="Versiyalar"></select>
+    <span id="mode" class="hint" style="align-self:center;margin:0"></span>
+  </div>
+</main>
+
+<script>
+var PRESETS = {
+  anthropic:{label:"Anthropic (Claude)", model:"claude-sonnet-5-5"},
+  gemini:{label:"Google Gemini", model:"gemini-2.5-flash"},
+  openai:{label:"OpenAI yoki mos API", model:"gpt-4o", baseUrl:"https://api.openai.com/v1"}
+};
+var providers = [];
+try { providers = JSON.parse(localStorage.getItem("sq_providers") || "[]"); } catch (e) {}
+var currentHtml = "";
+
+var $ = function(id){ return document.getElementById(id); };
+function save(){ try { localStorage.setItem("sq_providers", JSON.stringify(providers)); } catch (e) {} }
+function el(tag, cls, text){ var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+function field(p, key, placeholder, type){
+  var i = el("input"); i.type = type || "text"; i.placeholder = placeholder; i.value = p[key] || "";
+  i.autocomplete = "off";
+  i.oninput = function(){ p[key] = i.value.trim(); save(); };
+  return i;
+}
+
+function render(){
+  var box = $("prov"); box.textContent = "";
+  providers.forEach(function(p, idx){
+    var card = el("div", "p" + (p.dead ? " dead" : ""));
+    var h = el("div", "ph");
+    h.appendChild(el("b", null, (idx + 1) + ". " + PRESETS[p.type].label));
+    if (p.dead) h.appendChild(el("span", "badge", "limit tugadi"));
+    [["▲", -1], ["▼", 1]].forEach(function(a){
+      var b = el("button", "sm", a[0]); b.type = "button";
+      b.onclick = function(){
+        var j = idx + a[1]; if (j < 0 || j >= providers.length) return;
+        var t = providers[idx]; providers[idx] = providers[j]; providers[j] = t; save(); render();
+      };
+      h.appendChild(b);
+    });
+    var x = el("button", "sm", "✕"); x.type = "button";
+    x.onclick = function(){ providers.splice(idx, 1); save(); render(); };
+    h.appendChild(x);
+    card.appendChild(h);
+    card.appendChild(field(p, "key", "API kalit", "password"));
+    card.appendChild(field(p, "model", "Model nomi"));
+    if (p.type === "openai") card.appendChild(field(p, "baseUrl", "Base URL (DeepSeek, Groq va h.k. uchun o’zgartiring)"));
+    box.appendChild(card);
+  });
+  if (!providers.length) box.appendChild(el("p", "hint", "Hali AI qo’shilmagan."));
+}
+
+$("add").onclick = function(){
+  var sel = el("select");
+  Object.keys(PRESETS).forEach(function(k){ var o = el("option", null, PRESETS[k].label); o.value = k; sel.appendChild(o); });
+  var b = el("button", "pri", "Qo’shish"); b.type = "button";
+  var wrap = el("div", "p"); wrap.appendChild(sel); wrap.appendChild(b);
+  b.onclick = function(){
+    var t = sel.value, pr = PRESETS[t];
+    providers.push({id: "p" + Date.now(), type: t, key: "", model: pr.model, baseUrl: pr.baseUrl || "", dead: false});
+    save(); render();
+  };
+  $("prov").appendChild(wrap);
+};
+
+$("reset").onclick = function(){ providers.forEach(function(p){ p.dead = false; }); save(); render(); };
+
+function log(msg, cls){ var d = el("div", cls, msg); $("log").appendChild(d); $("log").scrollTop = 1e9; }
+function nameOf(id){ var i = providers.findIndex(function(p){ return p.id === id; }); return i < 0 ? "?" : (i + 1) + "-AI (" + PRESETS[providers[i].type].label + ")"; }
+function setMode(){ $("mode").textContent = currentHtml ? "Mavjud sayt o’zgartiriladi" : "Yangi sayt yaratiladi"; }
+
+/* ---------- Supabase (faqat fetch, qo'shimcha kutubxonasiz) ---------- */
+var sb = {url: "", key: ""};
+var session = null;      // {access_token, refresh_token, expires_at, email}
+var siteId = null, siteTitle = "", sitesList = [];
+try { session = JSON.parse(localStorage.getItem("sq_session") || "null"); } catch (e) {}
+function saveSession(){ try { localStorage.setItem("sq_session", JSON.stringify(session)); } catch (e) {} }
+
+async function ensureSession(){
+  if (!session) return false;
+  if (session.expires_at - 60 > Date.now() / 1000) return true;
+  var r = await fetch(sb.url + "/auth/v1/token?grant_type=refresh_token", {
+    method: "POST", headers: {apikey: sb.key, "content-type": "application/json"},
+    body: JSON.stringify({refresh_token: session.refresh_token})
+  });
+  var d = await r.json();
+  if (!r.ok || !d.access_token){ session = null; saveSession(); updateAuthUi(); return false; }
+  setSession(d, session.email); return true;
+}
+function setSession(d, email){
+  session = {access_token: d.access_token, refresh_token: d.refresh_token,
+    expires_at: d.expires_at || (Math.floor(Date.now() / 1000) + (d.expires_in || 3600)), email: email};
+  saveSession();
+}
+async function sbRest(path, opt){
+  if (!(await ensureSession())) throw new Error("Hisobga kiring");
+  opt = opt || {};
+  var h = {apikey: sb.key, authorization: "Bearer " + session.access_token, "content-type": "application/json"};
+  if (opt.prefer) h.prefer = opt.prefer;
+  var r = await fetch(sb.url + "/rest/v1/" + path, {method: opt.method || "GET", headers: h,
+    body: opt.body ? JSON.stringify(opt.body) : undefined});
+  var t = await r.text(), d = null;
+  try { d = t ? JSON.parse(t) : null; } catch (e) {}
+  if (!r.ok) throw new Error((d && d.message) || ("Supabase xatosi " + r.status));
+  return d;
+}
+
+async function authCall(kind){
+  var email = $("em").value.trim(), pass = $("pw2").value;
+  if (!email || pass.length < 6){ log("Email va kamida 6 belgili parol kiriting.", "e"); return; }
+  var url = kind === "login" ? "/auth/v1/token?grant_type=password" : "/auth/v1/signup";
+  try {
+    var r = await fetch(sb.url + url, {method: "POST", headers: {apikey: sb.key, "content-type": "application/json"},
+      body: JSON.stringify({email: email, password: pass})});
+    var d = await r.json();
+    if (!r.ok) throw new Error(d.msg || d.error_description || d.message || ("Xato " + r.status));
+    if (d.access_token){ setSession(d, email); updateAuthUi(); loadSites(); log("Kirildi: " + email, "o"); }
+    else log("Ro’yxatdan o’tdingiz. Emailingizga kelgan xatdagi havolani bosib tasdiqlang, so’ng “Kirish”ni bosing.", "o");
+  } catch (e) { log("Kirishda xato: " + e.message, "e"); }
+}
+function updateAuthUi(){
+  var on = !!session;
+  $("authOut").style.display = on ? "none" : "";
+  $("authIn").style.display = on ? "" : "none";
+  $("histBox").style.display = on ? "" : "none";
+  $("who").textContent = on ? session.email : "";
+  if (!on){ sitesList = []; renderSites(); }
+}
+$("login").onclick = function(){ authCall("login"); };
+$("signup").onclick = function(){ authCall("signup"); };
+$("logout").onclick = function(){ session = null; saveSession(); siteId = null; updateAuthUi(); };
+
+async function loadSites(){
+  try {
+    sitesList = await sbRest("sites?select=id,title,deploy_url,repo_url&order=updated_at.desc");
+    renderSites();
+  } catch (e) { log("Saytlar ro’yxati yuklanmadi: " + e.message, "e"); }
+}
+function renderSites(){
+  var box = $("sites"); box.textContent = "";
+  if (!sitesList.length){ box.appendChild(el("p", "hint", "Hali sayt yo’q.")); return; }
+  sitesList.forEach(function(s){
+    var row = el("div", "site" + (s.id === siteId ? " on" : ""));
+    var b = el("button", "t", s.title); b.type = "button"; b.title = s.title;
+    b.onclick = function(){ openSite(s.id); };
+    var x = el("button", "sm", "✕"); x.type = "button"; x.title = "O’chirish";
+    x.onclick = async function(){
+      if (!confirm("“" + s.title + "” saytini va uning barcha versiyalarini o’chirasizmi?")) return;
+      try { await sbRest("sites?id=eq." + s.id, {method: "DELETE"}); if (siteId === s.id) newSite(); loadSites(); }
+      catch (e) { log("O’chirilmadi: " + e.message, "e"); }
+    };
+    row.appendChild(b); row.appendChild(x); box.appendChild(row);
+  });
+}
+async function openSite(id){
+  try {
+    var vs = await sbRest("site_versions?site_id=eq." + id + "&select=id,prompt,created_at&order=created_at.desc");
+    if (!vs.length){ log("Bu saytda versiya yo’q.", "e"); return; }
+    siteId = id;
+    var s = sitesList.find(function(x){ return x.id === id; });
+    siteTitle = s ? s.title : "";
+    fillVersions(vs);
+    await showVersion(vs[0].id);
+    renderSites();
+  } catch (e) { log("Sayt ochilmadi: " + e.message, "e"); }
+}
+function fillVersions(vs){
+  var sel = $("ver"); sel.textContent = "";
+  vs.forEach(function(v, i){
+    var o = el("option", null, (vs.length - i) + "-versiya: " + v.prompt.slice(0, 40)); o.value = v.id; sel.appendChild(o);
+  });
+  sel.style.display = vs.length ? "" : "none";
+}
+async function showVersion(vid){
+  var r = await sbRest("site_versions?id=eq." + vid + "&select=html");
+  currentHtml = r[0].html; $("frame").srcdoc = currentHtml;
+  $("dl").disabled = false; $("pub").disabled = false; $("ver").value = vid; setMode();
+}
+$("ver").onchange = function(){ showVersion($("ver").value).catch(function(e){ log(e.message, "e"); }); };
+
+async function saveVersion(prompt, html, used){
+  if (!session) return;
+  try {
+    if (!siteId){
+      var made = await sbRest("sites", {method: "POST", prefer: "return=representation", body: {title: prompt.slice(0, 50)}});
+      siteId = made[0].id; siteTitle = made[0].title;
+    }
+    await sbRest("site_versions", {method: "POST", body: {site_id: siteId, prompt: prompt, html: html, used_ai: used}});
+    await sbRest("sites?id=eq." + siteId, {method: "PATCH", body: {updated_at: new Date().toISOString()}});
+    var vs = await sbRest("site_versions?site_id=eq." + siteId + "&select=id,prompt,created_at&order=created_at.desc");
+    fillVersions(vs); $("ver").value = vs[0].id;
+    loadSites();
+  } catch (e) { log("Tarixga saqlanmadi: " + e.message, "e"); }
+}
+
+/* ---------- Yaratish ---------- */
+$("go").onclick = async function(){
+  var prompt = $("prompt").value.trim();
+  if (!prompt) return;
+  var active = providers.filter(function(p){ return p.key && !p.dead; });
+  if (!active.length){ log("Faol AI yo’q: kalit kiriting yoki limitlarni tiklang.", "e"); return; }
+  $("go").disabled = true; log("Yaratilmoqda… (bir necha daqiqa ketishi mumkin)");
+  try {
+    var r = await fetch("/api/generate", {
+      method: "POST", headers: {"content-type": "application/json", "x-access": $("pw").value},
+      body: JSON.stringify({providers: active, prompt: prompt, currentHtml: currentHtml})
+    });
+    var d = await r.json();
+    (d.failed || []).forEach(function(f){
+      var p = providers.find(function(x){ return x.id === f.id; });
+      if (p && f.dead) p.dead = true;
+      log(nameOf(f.id) + ": " + f.reason + (f.dead ? " → keyingisiga o’tildi" : ""), "e");
+    });
+    save(); render();
+    if (!r.ok){ log(d.error || "Xatolik", "e"); }
+    else {
+      currentHtml = d.html;
+      $("frame").srcdoc = currentHtml;
+      $("dl").disabled = false; $("pub").disabled = false; $("prompt").value = ""; setMode();
+      log("Tayyor: " + nameOf(d.used) + " ishlatildi.", "o");
+      await saveVersion(prompt, d.html, nameOf(d.used));
+    }
+  } catch (e) { log("Serverga ulanib bo’lmadi: " + e.message, "e"); }
+  $("go").disabled = false;
+};
+
+function newSite(){
+  currentHtml = ""; siteId = null; siteTitle = ""; $("frame").srcdoc = "";
+  $("dl").disabled = true; $("pub").disabled = true; $("ver").style.display = "none"; setMode(); renderSites();
+}
+$("fresh").onclick = newSite;
+$("dl").onclick = function(){
+  var a = el("a"); a.href = URL.createObjectURL(new Blob([currentHtml], {type: "text/html"}));
+  a.download = "sayt.html"; a.click();
+};
+
+/* ---------- Joylash: GitHub + Vercel ---------- */
+["ghT", "vcT"].forEach(function(id){
+  var k = "sq_" + id;
+  try { $(id).value = localStorage.getItem(k) || ""; } catch (e) {}
+  $(id).oninput = function(){ try { localStorage.setItem(k, $(id).value.trim()); } catch (e) {} };
+});
+$("pub").onclick = async function(){
+  if (!currentHtml) return;
+  if (!$("ghT").value.trim() || !$("vcT").value.trim()){ log("Avval “Ulanishlar” bo’limiga GitHub va Vercel tokenlarini kiriting.", "e"); return; }
+  $("pub").disabled = true; log("Joylanmoqda… (GitHub va Vercel)");
+  var name = (siteTitle || "sayt") + "-" + (siteId ? siteId.slice(0, 6) : Date.now().toString(36));
+  try {
+    var r = await fetch("/api/publish", {
+      method: "POST", headers: {"content-type": "application/json", "x-access": $("pw").value},
+      body: JSON.stringify({githubToken: $("ghT").value.trim(), vercelToken: $("vcT").value.trim(), name: name, html: currentHtml})
+    });
+    var d = await r.json();
+    if (!r.ok){ log(d.error || "Joylashda xato", "e"); }
+    else {
+      var line = el("div", "o");
+      line.appendChild(document.createTextNode("Joylandi! Sayt: "));
+      var a1 = el("a", null, d.url); a1.href = d.url; a1.target = "_blank"; a1.rel = "noopener";
+      line.appendChild(a1); line.appendChild(document.createTextNode("  Kod: "));
+      var a2 = el("a", null, d.repoUrl); a2.href = d.repoUrl; a2.target = "_blank"; a2.rel = "noopener";
+      line.appendChild(a2); $("log").appendChild(line); $("log").scrollTop = 1e9;
+      if (session && siteId){ try { await sbRest("sites?id=eq." + siteId, {method: "PATCH", body: {deploy_url: d.url, repo_url: d.repoUrl}}); } catch (e) {} }
+    }
+  } catch (e) { log("Serverga ulanib bo’lmadi: " + e.message, "e"); }
+  $("pub").disabled = !currentHtml;
+};
+
+/* ---------- Boshlash ---------- */
+async function initSupabase(){
+  try {
+    var c = await (await fetch("/api/config")).json();
+    sb.url = c.url; sb.key = c.key;
+  } catch (e) {}
+  if (!sb.url || !sb.key){
+    $("sbState").textContent = "Ulanmagan (Vercel’da SUPABASE_URL va SUPABASE_ANON_KEY kerak)";
+    $("acct").style.display = "none"; $("histBox").style.display = "none"; return;
+  }
+  $("sbState").textContent = "Ulangan ✓";
+  updateAuthUi();
+  if (session) loadSites();
+}
+
+try { $("pw").value = localStorage.getItem("sq_pw") || ""; } catch (e) {}
+$("pw").oninput = function(){ try { localStorage.setItem("sq_pw", $("pw").value); } catch (e) {} };
+render(); setMode(); initSupabase();
+</script>
+</body>
+</html>
